@@ -24,11 +24,14 @@ namespace Husum
         const string NetzPfad = Ordner + "/Netze.asset";
         const string MatOrdner = Ordner + "/Materialien";
         const string BuildPfad = "Build/HusumLowFi.app";
+        const string TexturOrdner = "Assets/Husum/Texturen";
 
         static readonly Dictionary<string, string> Farben = new Dictionary<string, string>
         {
             { "boden", "#8d8f63" },
             { "pflaster", "#8e8a80" },
+            { "belag_feldstein", "#8c8478" },
+            { "belag_erde", "#8a7458" },
             { "mauer_backstein", "#9c4a32" },
             { "mauer_backstein_hell", "#b77756" },
             { "mauer_fachwerk", "#d9cfb4" },
@@ -85,6 +88,39 @@ namespace Husum
             return m;
         }
 
+        // Texturierte Materialien (Herkunft: Assets/Husum/Texturen/herkunft.yaml). Rückgabe: Kachelgröße je Material.
+        static Dictionary<string, float> TexturenAnwenden(Textur[] texturen, Dictionary<string, Material> mats)
+        {
+            var kacheln = new Dictionary<string, float>();
+            if (texturen == null) return kacheln;
+            foreach (var t in texturen)
+            {
+                string basis = $"{TexturOrdner}/{t.id}/{t.id}_1K-JPG_";
+                string normalPfad = basis + "NormalGL.jpg";
+                if (AssetImporter.GetAtPath(normalPfad) is TextureImporter ni && ni.textureType != TextureImporterType.NormalMap)
+                {
+                    ni.textureType = TextureImporterType.NormalMap;
+                    ni.SaveAndReimport();
+                }
+                var farbe = AssetDatabase.LoadAssetAtPath<Texture2D>(basis + "Color.jpg");
+                if (farbe == null) { Debug.LogWarning("HUSUM-BUILD Textur fehlt: " + basis); continue; }
+                if (!mats.TryGetValue(t.material, out var m)) m = Mat(t.material, Color.white, mats);
+                m.color = Color.white;
+                m.mainTexture = farbe;
+                var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPfad);
+                if (normal != null)
+                {
+                    m.SetTexture("_BumpMap", normal);
+                    m.EnableKeyword("_NORMALMAP");
+                }
+                var ao = AssetDatabase.LoadAssetAtPath<Texture2D>(basis + "AmbientOcclusion.jpg");
+                if (ao != null) m.SetTexture("_OcclusionMap", ao);
+                EditorUtility.SetDirty(m);
+                kacheln[t.material] = t.kachel_m;
+            }
+            return kacheln;
+        }
+
         static string InfoText(FeatureInfo f)
         {
             if (f == null) return "Keine Daten (Boden).";
@@ -115,6 +151,7 @@ namespace Husum
             var szene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             var mats = new Dictionary<string, Material>();
             foreach (var kv in Farben) Mat(kv.Key, Farbe(kv.Value), mats);
+            var kacheln = TexturenAnwenden(daten.texturen, mats);
             var stufenMats = new Dictionary<string, Material>();
             foreach (var s in daten.belegstufen) stufenMats[s.id] = Mat("stufe_" + s.id, Farbe(s.farbe), mats);
 
@@ -133,6 +170,13 @@ namespace Husum
                 netz.indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                 netz.vertices = v;
                 netz.triangles = t.triangles;
+                if (kacheln.TryGetValue(t.material, out float kachel))
+                {
+                    // Planare Welt-UVs: Textur liegt unabhängig vom Bauteil gleichmäßig auf dem Boden
+                    var uv = new Vector2[v.Length];
+                    for (int i = 0; i < v.Length; i++) uv[i] = new Vector2(v[i].x / kachel, v[i].z / kachel);
+                    netz.uv = uv;
+                }
                 netz.RecalculateNormals();
                 netz.RecalculateBounds();
                 if (netzAsset == null) { AssetDatabase.CreateAsset(netz, NetzPfad); netzAsset = netz; }

@@ -9,6 +9,7 @@ namespace Husum
     {
         public Meta meta;
         public Belegstufe[] belegstufen;
+        public Textur[] texturen;
         public FeatureInfo[] features;
         public Teil[] teile;
     }
@@ -41,6 +42,14 @@ namespace Husum
         public string id;
         public string bezeichnung;
         public string farbe;
+    }
+
+    [Serializable]
+    public class Textur
+    {
+        public string material;
+        public string id;
+        public float kachel_m;
     }
 
     [Serializable]

@@ -1,0 +1,38 @@
+# Herkunft der Texturen im Unity-Projekt.
+# Texturen sind Darstellungsmittel, keine historischen Quellen. Sie stehen deshalb
+# nicht in quellen/quellen.yaml. Welche Textur ein Bauteil zeigt, folgt aus dem
+# Attribut im Feature (z. B. belag) und dessen Belegstufe.
+
+texturen:
+  - id: PavingStones141
+    verwendung: belag_feldstein      # Feldstein-/Katzenkopfpflaster
+    kachel_m: 2.0                    # Kantenlänge einer Kachel in der Szene (geschätzt)
+    quelle: https://ambientcg.com/a/PavingStones141
+    datei: PavingStones141_1K-JPG.zip
+    dateien: [PavingStones141_1K-JPG_Color.jpg, PavingStones141_1K-JPG_NormalGL.jpg, PavingStones141_1K-JPG_AmbientOcclusion.jpg]
+    lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
+    urheber: ambientCG
+    abgerufen_am: 2026-11-15
+    erfasst_von: {typ: ki, name: claude-opus-5-5}
+
+  - id: Ground049C
+    verwendung: belag_erde           # unbefestigter Weg, Erde mit Kies
+    kachel_m: 2.0
+    quelle: https://ambientcg.com/a/Ground049C
+    datei: Ground049C_1K-JPG.zip
+    dateien: [Ground049C_1K-JPG_Color.jpg, Ground049C_1K-JPG_NormalGL.jpg, Ground049C_1K-JPG_AmbientOcclusion.jpg]
+    lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
+    urheber: ambientCG
+    abgerufen_am: 2026-11-15
+    erfasst_von: {typ: ki, name: claude-opus-5-5}
+
+  - id: Ground037
+    verwendung: boden                # unbebaute Flächen ohne Daten (Höfe, Gärten, Ränder)
+    kachel_m: 2.1                    # laut ambientCG 210 × 210 cm
+    quelle: https://ambientcg.com/a/Ground037
+    datei: Ground037_1K-JPG.zip
+    dateien: [Ground037_1K-JPG_Color.jpg, Ground037_1K-JPG_NormalGL.jpg, Ground037_1K-JPG_AmbientOcclusion.jpg]
+    lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
+    urheber: ambientCG
+    abgerufen_am: 2026-11-15
+    erfasst_von: {typ: ki, name: claude-opus-5-5}
