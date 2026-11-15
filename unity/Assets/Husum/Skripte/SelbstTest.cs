@@ -82,6 +82,31 @@ namespace Husum
             Foto(Path.Combine(ordner, "4_ueberblick.png"));
             yield return new WaitForSeconds(0.2f);
 
+            // Ansichten der Marienkirche (GEB-0001), aus ihrer Ausdehnung berechnet
+            var kirche = new Bounds();
+            bool gefunden = false;
+            foreach (var t in FindObjectsByType<BelegTeil>(FindObjectsSortMode.None))
+            {
+                if (t.featureId != "GEB-0001") continue;
+                var r = t.GetComponent<Renderer>();
+                if (!gefunden) { kirche = r.bounds; gefunden = true; } else kirche.Encapsulate(r.bounds);
+            }
+            if (gefunden)
+            {
+                Vector3 m = kirche.center;
+                void Ansicht(string datei, float azimut, float abstand, float hoehe, float zielHoehe)
+                {
+                    float a = azimut * Mathf.Deg2Rad;
+                    kt.position = new Vector3(m.x + Mathf.Sin(a) * abstand, hoehe, m.z + Mathf.Cos(a) * abstand);
+                    kt.LookAt(new Vector3(m.x, zielHoehe, m.z));
+                    Foto(Path.Combine(ordner, datei));
+                }
+                Ansicht("6_kirche_suedwest.png", 220f, 150f, 48f, 22f);
+                Ansicht("7_kirche_sued.png", 165f, 120f, 30f, 22f);
+                Ansicht("8_kirche_markt_west.png", 258f, 105f, 2.5f, 34f);
+            }
+            yield return new WaitForSeconds(0.2f);
+
             bool ok = strecke > 3f && ende.y > -0.5f && ende.y < 2f;
             Debug.Log(ok ? "HUSUM-SELBSTTEST OK" : "HUSUM-SELBSTTEST FEHLER");
             File.WriteAllText(Path.Combine(ordner, "ergebnis.txt"),
