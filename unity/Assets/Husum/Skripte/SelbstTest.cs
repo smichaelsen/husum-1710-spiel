@@ -110,7 +110,39 @@ namespace Husum
             }
             yield return new WaitForSeconds(0.2f);
 
-            bool ok = strecke > 3f && ende.y > -0.5f && ende.y < 2f;
+            // Fassaden aus Straßenhöhe: Haus mit Tür (Stufe) nächst dem Startpunkt
+            BelegTeil stufe = null;
+            float bestAbstand = float.MaxValue;
+            foreach (var t in FindObjectsByType<BelegTeil>(FindObjectsSortMode.None))
+            {
+                if (t.teil != "Stufe") continue;
+                float d = Vector3.Distance(t.GetComponent<Renderer>().bounds.center, start);
+                if (d < bestAbstand) { bestAbstand = d; stufe = t; }
+            }
+            if (stufe != null)
+            {
+                var haus = new Bounds();
+                bool erstes = true;
+                foreach (var t in FindObjectsByType<BelegTeil>(FindObjectsSortMode.None))
+                {
+                    if (t.featureId != stufe.featureId || t.teil != "Mauern") continue;
+                    var b = t.GetComponent<Renderer>().bounds;
+                    if (erstes) { haus = b; erstes = false; } else haus.Encapsulate(b);
+                }
+                Vector3 s = stufe.GetComponent<Renderer>().bounds.center;
+                Vector3 raus = new Vector3(s.x - haus.center.x, 0f, s.z - haus.center.z).normalized;
+                Vector3 quer = Vector3.Cross(Vector3.up, raus);
+                kt.position = new Vector3(s.x, 0f, s.z) + raus * 7f + Vector3.up * 1.7f;
+                kt.LookAt(new Vector3(s.x, 3.2f, s.z));
+                Foto(Path.Combine(ordner, "9_haus_nah.png"));
+                kt.position = new Vector3(s.x, 0f, s.z) + raus * 4f + quer * 14f + Vector3.up * 1.7f;
+                kt.LookAt(new Vector3(s.x, 3.5f, s.z) - quer * 4f);
+                Foto(Path.Combine(ordner, "10_strasse.png"));
+                Debug.Log($"HUSUM-SELBSTTEST Fassadenansicht {stufe.featureId}");
+            }
+            yield return new WaitForSeconds(0.2f);
+
+            bool ok =strecke > 3f && ende.y > -0.5f && ende.y < 2f;
             Debug.Log(ok ? "HUSUM-SELBSTTEST OK" : "HUSUM-SELBSTTEST FEHLER");
             File.WriteAllText(Path.Combine(ordner, "ergebnis.txt"),
                 $"{(ok ? "OK" : "FEHLER")}\nstart={start}\nende={ende}\nstrecke={strecke:F2}\n");

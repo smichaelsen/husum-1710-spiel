@@ -44,6 +44,7 @@ texturen:
     toenung: "#d99a84"               # Multiplikator: Textur ist sehr hell, rötlicher für Backstein
     weitere_verwendung:              # Material: Tönung (Multiplikator) für die Darstellung
       mauer_backstein_hell: "#f0c8b0"
+      mauer_sockel: "#a8705f"        # Sockel der parametrischen Häuser (E-029), dunkler
     quelle: https://ambientcg.com/a/Bricks094
     datei: Bricks094_1K-JPG.zip
     dateien: [Bricks094_1K-JPG_Color.jpg, Bricks094_1K-JPG_NormalGL.jpg, Bricks094_1K-JPG_AmbientOcclusion.jpg]
@@ -58,6 +59,18 @@ texturen:
     quelle: https://ambientcg.com/a/RoofingTiles014B
     datei: RoofingTiles014B_1K-JPG.zip
     dateien: [RoofingTiles014B_1K-JPG_Color.jpg, RoofingTiles014B_1K-JPG_NormalGL.jpg, RoofingTiles014B_1K-JPG_AmbientOcclusion.jpg]
+    lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
+    urheber: ambientCG
+    abgerufen_am: 2026-11-15
+    erfasst_von: {typ: ki, name: claude-opus-5-5}
+
+  - id: Planks023A
+    verwendung: tuer                 # Haustüren und Luken der parametrischen Häuser (E-029)
+    kachel_m: 1.0                    # geschätzt: etwa sechs Bretter je Kachel; UVs gedreht (senkrechte Bretter)
+    toenung: "#d2b896"
+    quelle: https://ambientcg.com/a/Planks023A
+    datei: Planks023A_1K-JPG.zip
+    dateien: [Planks023A_1K-JPG_Color.jpg, Planks023A_1K-JPG_NormalGL.jpg, Planks023A_1K-JPG_AmbientOcclusion.jpg]
     lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
     urheber: ambientCG
     abgerufen_am: 2026-11-15

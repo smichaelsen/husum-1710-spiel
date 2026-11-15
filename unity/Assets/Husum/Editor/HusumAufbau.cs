@@ -43,7 +43,50 @@ namespace Husum
             { "stufe_keine", "#777777" },
             { "fenster", "#23272e" },
             { "tuer", "#4e3420" },
+            // Fassadenbausteine der parametrischen Häuser (E-029, Darstellungsregeln, erfunden)
+            { "rahmen", "#4a3a2c" },
+            { "glas", "#ffffff" },
+            { "werkstein", "#9a958a" },
+            { "mauer_sockel", "#7a3a2a" },
         };
+
+        // Teile, die nur eine Darstellungsregel zeigen (kein Feature-Attribut): Belegstufe erfunden
+        const string Darstellungsregel = "darstellungsregel";
+        const string DarstellungsregelInfo = "<b>Darstellungsregel</b> (E-029): Form von Fenstern, Türen, Sockel und Gesimsen ist "
+            + "erfunden, ohne Quelle (schema/haustypen.yaml, darstellung_regeln).\n\n";
+        static readonly HashSet<string> OhneKollider = new HashSet<string> { "rahmen", "glas", "tuer", "mauer_sockel" };
+
+        // Bleiverglasung mit Rautenfeldern, prozedural erzeugt (keine Fremdtextur).
+        // Eine Kachel = eine Raute, 0,14 × 0,20 m; Alpha = Glätte (Glas glänzt, Blei kaum).
+        static void GlasMaterial(Dictionary<string, Material> mats)
+        {
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "bleiglas", wrapMode = TextureWrapMode.Repeat };
+            var px = new Color[n * n];
+            var blei = new Color(0.16f, 0.16f, 0.17f, 0.25f);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
+                    float r = Mathf.Abs(u - 0.5f) * 2f + Mathf.Abs(v - 0.5f) * 2f;   // 1 = Rautenkante
+                    float kante = Mathf.Abs(r - 1f);
+                    // leichte Unregelmäßigkeit je Scheibe (innen/außen), wie bei mundgeblasenem Glas
+                    float ton = r < 1f ? 0.0f : 0.03f;
+                    var glas = new Color(0.20f + ton, 0.25f + ton, 0.24f + ton, 0.92f);
+                    px[y * n + x] = kante < 0.06f ? blei : glas;
+                }
+            tex.SetPixels(px);
+            tex.Apply(true);
+            AssetDatabase.CreateAsset(tex, $"{MatOrdner}/bleiglas.asset");
+            var m = mats["glas"];
+            m.mainTexture = tex;
+            m.mainTextureScale = new Vector2(1f / 0.14f, 1f / 0.20f);
+            m.SetFloat("_Metallic", 0.1f);
+            m.SetFloat("_SmoothnessTextureChannel", 1f);
+            m.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+            m.SetFloat("_GlossMapScale", 0.95f);
+            EditorUtility.SetDirty(m);
+        }
 
         [MenuItem("Husum/Szene erzeugen")]
         public static void SzeneErzeugen()
@@ -222,9 +265,12 @@ namespace Husum
                 r.sharedMaterial = mat != null ? mat : mats["stufe_keine"];
                 r.gameObject.isStatic = true;
                 var mf = r.GetComponent<MeshFilter>();
-                if (mf != null && r.GetComponent<Collider>() == null) r.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                if (mf != null && r.GetComponent<Collider>() == null && !OhneKollider.Contains(material))
+                    r.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
                 string stufe = null;
-                if (f != null) foreach (var a in f.attribute) if (a.name == attribut) stufe = a.belegstufe;
+                bool regel = attribut == Darstellungsregel;
+                if (regel) stufe = "erfunden";
+                else if (f != null) foreach (var a in f.attribute) if (a.name == attribut) stufe = a.belegstufe;
                 var bt = r.gameObject.AddComponent<BelegTeil>();
                 bt.featureId = fid;
                 bt.featureName = f != null ? f.name : fid;
@@ -233,7 +279,7 @@ namespace Husum
                 bt.belegstufe = stufe ?? "unbekannt";
                 bt.normalMaterial = r.sharedMaterial;
                 bt.stufenMaterial = stufe != null && stufenMats.TryGetValue(stufe, out var sm) ? sm : mats["stufe_keine"];
-                bt.info = InfoText(f);
+                bt.info = (regel ? DarstellungsregelInfo : "") + InfoText(f);
                 n++;
             }
             Debug.Log($"HUSUM-BUILD Gruppe {go.name}: {n} Teile verknüpft");
@@ -272,6 +318,7 @@ namespace Husum
             var mats = new Dictionary<string, Material>();
             foreach (var kv in Farben) Mat(kv.Key, Farbe(kv.Value), mats);
             var kacheln = TexturenAnwenden(daten.texturen, mats);
+            GlasMaterial(mats);
             var stufenMats = new Dictionary<string, Material>();
             foreach (var s in daten.belegstufen) stufenMats[s.id] = Mat("stufe_" + s.id, Farbe(s.farbe), mats);
 
