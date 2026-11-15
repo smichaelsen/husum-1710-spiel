@@ -41,6 +41,7 @@ namespace Husum
             { "figur_kleidung", "#2d3e5c" },
             { "figur_haut", "#e0b394" },
             { "stufe_keine", "#777777" },
+            { "fenster", "#23272e" },
         };
 
         [MenuItem("Husum/Szene erzeugen")]
@@ -119,6 +120,58 @@ namespace Husum
                 kacheln[t.material] = t.kachel_m;
             }
             return kacheln;
+        }
+
+        // Setzt eine FBX-Landmarke an ihren Referenzpunkt. Objektnamen aus Blender: „Teil__Attribut__Material“.
+        static void LandmarkeSetzen(Landmarke lm, Dictionary<string, FeatureInfo> features, Transform eltern,
+                                    Dictionary<string, Material> mats, Dictionary<string, Material> stufenMats)
+        {
+            var vorlage = AssetDatabase.LoadAssetAtPath<GameObject>(lm.fbx);
+            if (vorlage == null) { Debug.LogWarning("HUSUM-BUILD Landmarke fehlt: " + lm.fbx); return; }
+            features.TryGetValue(lm.feature_id, out var f);
+            var go = UnityEngine.Object.Instantiate(vorlage);
+            go.name = f != null ? $"{f.id} {f.name}" : lm.feature_id;
+            go.transform.SetParent(eltern, false);
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+
+            // Ausrichtung aus der Geometrie bestimmen: Turm → Chor muss in Richtung achse_grad zeigen
+            Vector3 Mitte(string teil)
+            {
+                foreach (var r in go.GetComponentsInChildren<Renderer>())
+                    if (r.name.StartsWith(teil + "__")) return r.bounds.center;
+                return Vector3.zero;
+            }
+            Vector3 richtung = Mitte("Chor") - Mitte("Westturm");
+            richtung.y = 0f;
+            float ist = Mathf.Atan2(richtung.x, richtung.z) * Mathf.Rad2Deg;
+            go.transform.rotation = Quaternion.Euler(0f, lm.achse_grad - ist, 0f);
+            go.transform.position = new Vector3(lm.x, 0f, lm.z);
+
+            var stufen = new Dictionary<string, string>();
+            if (f != null) foreach (var a in f.attribute) stufen[a.name] = a.belegstufe;
+            var gesamt = new Bounds(go.transform.position, Vector3.zero);
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                string[] teile = r.name.Split(new[] { "__" }, StringSplitOptions.None);
+                string teil = teile[0], attribut = teile.Length > 1 ? teile[1] : "", material = teile.Length > 2 ? teile[2] : "";
+                mats.TryGetValue(material, out var mat);
+                r.sharedMaterial = mat != null ? mat : mats["stufe_keine"];
+                r.gameObject.isStatic = true;
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf != null && r.GetComponent<Collider>() == null) r.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                stufen.TryGetValue(attribut, out var stufe);
+                var bt = r.gameObject.AddComponent<BelegTeil>();
+                bt.featureId = lm.feature_id;
+                bt.featureName = f != null ? f.name : lm.feature_id;
+                bt.teil = teil;
+                bt.attribut = attribut;
+                bt.belegstufe = stufe ?? "unbekannt";
+                bt.normalMaterial = r.sharedMaterial;
+                bt.stufenMaterial = stufe != null && stufenMats.TryGetValue(stufe, out var sm) ? sm : mats["stufe_keine"];
+                bt.info = InfoText(f);
+                gesamt.Encapsulate(r.bounds);
+            }
+            Debug.Log($"HUSUM-BUILD Landmarke {lm.feature_id}: Drehung {lm.achse_grad - ist:F1}°, Ausdehnung {gesamt.size}");
         }
 
         static string InfoText(FeatureInfo f)
@@ -210,6 +263,11 @@ namespace Husum
                 bt.stufenMaterial = stufenMats.TryGetValue(t.belegstufe, out var sm) ? sm : mats["stufe_keine"];
                 bt.info = InfoText(f);
             }
+
+            // Einzelmodelle aus Blender (Landmarken)
+            if (daten.landmarken != null)
+                foreach (var lm in daten.landmarken)
+                    LandmarkeSetzen(lm, features, wurzel.transform, mats, stufenMats);
 
             // Licht, Himmel, Nebel
             var licht = UnityEngine.Object.FindFirstObjectByType<Light>();

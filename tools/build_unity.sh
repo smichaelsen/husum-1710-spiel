@@ -6,6 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 
 uv run tools/validate.py
+uv run blender/build.py
 uv run tools/export_unity.py
 
 VERSION=$(sed -n 's/^m_EditorVersion: //p' unity/ProjectSettings/ProjectVersion.txt)

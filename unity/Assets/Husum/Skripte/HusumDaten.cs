@@ -11,6 +11,7 @@ namespace Husum
         public Belegstufe[] belegstufen;
         public Textur[] texturen;
         public FeatureInfo[] features;
+        public Landmarke[] landmarken;
         public Teil[] teile;
     }
 
@@ -70,6 +71,16 @@ namespace Husum
         public string autor;
         public string quellen;
         public string text;
+    }
+
+    [Serializable]
+    public class Landmarke
+    {
+        public string feature_id;
+        public string fbx;
+        public float x;
+        public float z;
+        public float achse_grad;
     }
 
     [Serializable]
