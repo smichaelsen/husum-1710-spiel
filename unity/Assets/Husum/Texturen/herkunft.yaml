@@ -28,10 +28,36 @@ texturen:
 
   - id: Ground037
     verwendung: boden                # unbebaute Flächen ohne Daten (Höfe, Gärten, Ränder)
-    kachel_m: 2.1                    # laut ambientCG 210 × 210 cm
+    kachel_m: 4.2                    # laut ambientCG 210 × 210 cm; verdoppelt gegen sichtbares Kachelmuster
     quelle: https://ambientcg.com/a/Ground037
     datei: Ground037_1K-JPG.zip
     dateien: [Ground037_1K-JPG_Color.jpg, Ground037_1K-JPG_NormalGL.jpg, Ground037_1K-JPG_AmbientOcclusion.jpg]
+    lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
+    urheber: ambientCG
+    abgerufen_am: 2026-11-15
+    erfasst_von: {typ: ki, name: claude-opus-5-5}
+
+  - id: Bricks094
+    verwendung: mauer_backstein      # Backsteinmauerwerk (Kirche, Bürgerhäuser)
+    kachel_m: 1.8                    # laut ambientCG 180 × 90 cm
+    kachel_y_m: 0.9
+    toenung: "#d99a84"               # Multiplikator: Textur ist sehr hell, rötlicher für Backstein
+    weitere_verwendung:              # Material: Tönung (Multiplikator) für die Darstellung
+      mauer_backstein_hell: "#f0c8b0"
+    quelle: https://ambientcg.com/a/Bricks094
+    datei: Bricks094_1K-JPG.zip
+    dateien: [Bricks094_1K-JPG_Color.jpg, Bricks094_1K-JPG_NormalGL.jpg, Bricks094_1K-JPG_AmbientOcclusion.jpg]
+    lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
+    urheber: ambientCG
+    abgerufen_am: 2026-11-15
+    erfasst_von: {typ: ki, name: claude-opus-5-5}
+
+  - id: RoofingTiles014B
+    verwendung: dach_ziegel          # Tonpfannen (Kirche, Häuser)
+    kachel_m: 2.9                    # laut ambientCG 290 × 290 cm
+    quelle: https://ambientcg.com/a/RoofingTiles014B
+    datei: RoofingTiles014B_1K-JPG.zip
+    dateien: [RoofingTiles014B_1K-JPG_Color.jpg, RoofingTiles014B_1K-JPG_NormalGL.jpg, RoofingTiles014B_1K-JPG_AmbientOcclusion.jpg]
     lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
     urheber: ambientCG
     abgerufen_am: 2026-11-15

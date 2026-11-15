@@ -103,7 +103,10 @@ namespace Husum
                 }
                 Ansicht("6_kirche_suedwest.png", 220f, 150f, 48f, 22f);
                 Ansicht("7_kirche_sued.png", 165f, 120f, 30f, 22f);
-                Ansicht("8_kirche_markt_west.png", 258f, 105f, 2.5f, 34f);
+                // Straßenblick vom Startpunkt (liegt auf einer Straße mit freier Sicht)
+                kt.position = start + new Vector3(0f, 1.7f, 0f);
+                kt.LookAt(new Vector3(m.x, 22f, m.z));
+                Foto(Path.Combine(ordner, "8_kirche_strassenblick.png"));
             }
             yield return new WaitForSeconds(0.2f);
 

@@ -12,6 +12,7 @@ namespace Husum
         public Textur[] texturen;
         public FeatureInfo[] features;
         public Landmarke[] landmarken;
+        public Gruppe[] gruppen;
         public Teil[] teile;
     }
 
@@ -51,6 +52,8 @@ namespace Husum
         public string material;
         public string id;
         public float kachel_m;
+        public float kachel_y_m;
+        public string toenung;
     }
 
     [Serializable]
@@ -81,6 +84,12 @@ namespace Husum
         public float x;
         public float z;
         public float achse_grad;
+    }
+
+    [Serializable]
+    public class Gruppe
+    {
+        public string fbx;
     }
 
     [Serializable]

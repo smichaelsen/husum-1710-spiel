@@ -42,6 +42,7 @@ namespace Husum
             { "figur_haut", "#e0b394" },
             { "stufe_keine", "#777777" },
             { "fenster", "#23272e" },
+            { "tuer", "#4e3420" },
         };
 
         [MenuItem("Husum/Szene erzeugen")]
@@ -90,9 +91,9 @@ namespace Husum
         }
 
         // Texturierte Materialien (Herkunft: Assets/Husum/Texturen/herkunft.yaml). Rückgabe: Kachelgröße je Material.
-        static Dictionary<string, float> TexturenAnwenden(Textur[] texturen, Dictionary<string, Material> mats)
+        static Dictionary<string, Vector2> TexturenAnwenden(Textur[] texturen, Dictionary<string, Material> mats)
         {
-            var kacheln = new Dictionary<string, float>();
+            var kacheln = new Dictionary<string, Vector2>();
             if (texturen == null) return kacheln;
             foreach (var t in texturen)
             {
@@ -106,8 +107,10 @@ namespace Husum
                 var farbe = AssetDatabase.LoadAssetAtPath<Texture2D>(basis + "Color.jpg");
                 if (farbe == null) { Debug.LogWarning("HUSUM-BUILD Textur fehlt: " + basis); continue; }
                 if (!mats.TryGetValue(t.material, out var m)) m = Mat(t.material, Color.white, mats);
-                m.color = Color.white;
+                m.color = !string.IsNullOrEmpty(t.toenung) && ColorUtility.TryParseHtmlString(t.toenung, out var ton) ? ton : Color.white;
                 m.mainTexture = farbe;
+                float kx = t.kachel_m, ky = t.kachel_y_m > 0 ? t.kachel_y_m : t.kachel_m;
+                m.mainTextureScale = new Vector2(1f / kx, 1f / ky);   // UVs sind in Metern
                 var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPfad);
                 if (normal != null)
                 {
@@ -117,7 +120,7 @@ namespace Husum
                 var ao = AssetDatabase.LoadAssetAtPath<Texture2D>(basis + "AmbientOcclusion.jpg");
                 if (ao != null) m.SetTexture("_OcclusionMap", ao);
                 EditorUtility.SetDirty(m);
-                kacheln[t.material] = t.kachel_m;
+                kacheln[t.material] = new Vector2(kx, ky);
             }
             return kacheln;
         }
@@ -174,6 +177,70 @@ namespace Husum
             Debug.Log($"HUSUM-BUILD Landmarke {lm.feature_id}: Drehung {lm.achse_grad - ist:F1}°, Ausdehnung {gesamt.size}");
         }
 
+        // Setzt eine FBX mit vielen Gebäuden. Die Achsen werden über zwei Kalibriermarker bestimmt
+        // (Blender: X = Ost, Y = Nord bei 100 m); danach werden die Marker entfernt.
+        static void GruppeSetzen(Gruppe g, Dictionary<string, FeatureInfo> features, Transform eltern,
+                                 Dictionary<string, Material> mats, Dictionary<string, Material> stufenMats)
+        {
+            var vorlage = AssetDatabase.LoadAssetAtPath<GameObject>(g.fbx);
+            if (vorlage == null) { Debug.LogWarning("HUSUM-BUILD Gruppe fehlt: " + g.fbx); return; }
+            var go = UnityEngine.Object.Instantiate(vorlage);
+            go.name = System.IO.Path.GetFileNameWithoutExtension(g.fbx);
+            go.transform.SetParent(eltern, false);
+            Renderer kx = null, ky = null;
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                if (r.name.StartsWith("Kalibrierung_X")) kx = r;
+                if (r.name.StartsWith("Kalibrierung_Y")) ky = r;
+            }
+            if (kx == null || ky == null) { Debug.LogError("HUSUM-BUILD Kalibrierung fehlt in " + g.fbx); return; }
+            float bester = float.MaxValue; Quaternion rot = Quaternion.identity; Vector3 skala = Vector3.one;
+            foreach (bool spiegeln in new[] { false, true })
+                for (int w = 0; w < 360; w += 90)
+                {
+                    go.transform.localScale = spiegeln ? new Vector3(-1, 1, 1) : Vector3.one;
+                    go.transform.rotation = Quaternion.Euler(0, w, 0);
+                    go.transform.position = Vector3.zero;
+                    float f = Vector3.Distance(Flach(kx.bounds.center), new Vector3(100, 0, 0))
+                            + Vector3.Distance(Flach(ky.bounds.center), new Vector3(0, 0, 100));
+                    if (f < bester) { bester = f; rot = go.transform.rotation; skala = go.transform.localScale; }
+                }
+            go.transform.localScale = skala;
+            go.transform.rotation = rot;
+            Debug.Log($"HUSUM-BUILD Gruppe {go.name}: Drehung {rot.eulerAngles.y:F0}°, Spiegelung {(skala.x < 0 ? "ja" : "nein")}, Restfehler {bester:F2} m");
+            UnityEngine.Object.DestroyImmediate(kx.gameObject);
+            UnityEngine.Object.DestroyImmediate(ky.gameObject);
+
+            int n = 0;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                string[] teile = r.name.Split(new[] { "__" }, StringSplitOptions.None);
+                if (teile.Length < 4) continue;
+                string fid = teile[0], teil = teile[1], attribut = teile[2], material = teile[3];
+                features.TryGetValue(fid, out var f);
+                mats.TryGetValue(material, out var mat);
+                r.sharedMaterial = mat != null ? mat : mats["stufe_keine"];
+                r.gameObject.isStatic = true;
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf != null && r.GetComponent<Collider>() == null) r.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                string stufe = null;
+                if (f != null) foreach (var a in f.attribute) if (a.name == attribut) stufe = a.belegstufe;
+                var bt = r.gameObject.AddComponent<BelegTeil>();
+                bt.featureId = fid;
+                bt.featureName = f != null ? f.name : fid;
+                bt.teil = teil;
+                bt.attribut = attribut;
+                bt.belegstufe = stufe ?? "unbekannt";
+                bt.normalMaterial = r.sharedMaterial;
+                bt.stufenMaterial = stufe != null && stufenMats.TryGetValue(stufe, out var sm) ? sm : mats["stufe_keine"];
+                bt.info = InfoText(f);
+                n++;
+            }
+            Debug.Log($"HUSUM-BUILD Gruppe {go.name}: {n} Teile verknüpft");
+        }
+
+        static Vector3 Flach(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
         static string InfoText(FeatureInfo f)
         {
             if (f == null) return "Keine Daten (Boden).";
@@ -223,11 +290,11 @@ namespace Husum
                 netz.indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                 netz.vertices = v;
                 netz.triangles = t.triangles;
-                if (kacheln.TryGetValue(t.material, out float kachel))
+                if (kacheln.ContainsKey(t.material))
                 {
-                    // Planare Welt-UVs: Textur liegt unabhängig vom Bauteil gleichmäßig auf dem Boden
+                    // Planare Welt-UVs in Metern; die Kachelgröße steckt in der Texturskalierung des Materials
                     var uv = new Vector2[v.Length];
-                    for (int i = 0; i < v.Length; i++) uv[i] = new Vector2(v[i].x / kachel, v[i].z / kachel);
+                    for (int i = 0; i < v.Length; i++) uv[i] = new Vector2(v[i].x, v[i].z);
                     netz.uv = uv;
                 }
                 netz.RecalculateNormals();
@@ -268,6 +335,11 @@ namespace Husum
             if (daten.landmarken != null)
                 foreach (var lm in daten.landmarken)
                     LandmarkeSetzen(lm, features, wurzel.transform, mats, stufenMats);
+
+            // Gruppen parametrischer Gebäude aus Blender (Objektnamen „ID__Teil__Attribut__Material“)
+            if (daten.gruppen != null)
+                foreach (var g in daten.gruppen)
+                    GruppeSetzen(g, features, wurzel.transform, mats, stufenMats);
 
             // Licht, Himmel, Nebel
             var licht = UnityEngine.Object.FindFirstObjectByType<Light>();
