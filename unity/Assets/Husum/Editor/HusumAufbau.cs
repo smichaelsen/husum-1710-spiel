@@ -1,0 +1,264 @@
+// Erzeugt die Szene aus Assets/Husum/Generiert/husum_lowfi.json und baut den Mac-Build.
+// Menü: Husum → Szene erzeugen / Mac-Build erzeugen
+// Batch: Unity -batchmode -quit -projectPath unity -executeMethod Husum.HusumAufbau.BauenMac
+// Alles unter Assets/Husum/Generiert/ wird bei jedem Lauf neu erzeugt. Dort nichts von
+// Hand ändern: Änderungen am Modell entstehen nur über die Feature-Dateien.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Husum
+{
+    public static class HusumAufbau
+    {
+        const string Ordner = "Assets/Husum/Generiert";
+        const string JsonPfad = Ordner + "/husum_lowfi.json";
+        const string SzenenPfad = Ordner + "/HusumLowFi.unity";
+        const string NetzPfad = Ordner + "/Netze.asset";
+        const string MatOrdner = Ordner + "/Materialien";
+        const string BuildPfad = "Build/HusumLowFi.app";
+
+        static readonly Dictionary<string, string> Farben = new Dictionary<string, string>
+        {
+            { "boden", "#8d8f63" },
+            { "pflaster", "#8e8a80" },
+            { "mauer_backstein", "#9c4a32" },
+            { "mauer_backstein_hell", "#b77756" },
+            { "mauer_fachwerk", "#d9cfb4" },
+            { "mauer_holz", "#7d5a3a" },
+            { "dach_ziegel", "#8a3324" },
+            { "dach_reet", "#9b8456" },
+            { "figur_kleidung", "#2d3e5c" },
+            { "figur_haut", "#e0b394" },
+            { "stufe_keine", "#777777" },
+        };
+
+        [MenuItem("Husum/Szene erzeugen")]
+        public static void SzeneErzeugen()
+        {
+            Erzeugen();
+        }
+
+        [MenuItem("Husum/Mac-Build erzeugen")]
+        public static void BauenMacMenue()
+        {
+            Erzeugen();
+            Bauen();
+        }
+
+        // Für -executeMethod. Beendet Unity mit Exit-Code 1 bei Fehlern.
+        public static void BauenMac()
+        {
+            try
+            {
+                Erzeugen();
+                bool ok = Bauen();
+                EditorApplication.Exit(ok ? 0 : 1);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("HUSUM-BUILD Fehler: " + e);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        static Color Farbe(string hex)
+        {
+            ColorUtility.TryParseHtmlString(hex, out var c);
+            return c;
+        }
+
+        static Material Mat(string name, Color farbe, Dictionary<string, Material> cache)
+        {
+            if (cache.TryGetValue(name, out var m)) return m;
+            m = new Material(Shader.Find("Standard")) { name = name, color = farbe };
+            m.SetFloat("_Glossiness", 0.08f);
+            AssetDatabase.CreateAsset(m, $"{MatOrdner}/{name}.mat");
+            cache[name] = m;
+            return m;
+        }
+
+        static string InfoText(FeatureInfo f)
+        {
+            if (f == null) return "Keine Daten (Boden).";
+            var sb = new StringBuilder();
+            foreach (var a in f.attribute)
+            {
+                sb.Append($"<b>{a.name}</b>: {a.belegstufe} · {a.pruefstatus} · {a.autor} · {a.quellen}\n");
+                if (!string.IsNullOrEmpty(a.text))
+                {
+                    string t = a.text.Length > 160 ? a.text.Substring(0, 157) + "…" : a.text;
+                    sb.Append($"   {t}\n");
+                }
+            }
+            return sb.ToString();
+        }
+
+        public static void Erzeugen()
+        {
+            if (!File.Exists(JsonPfad))
+                throw new FileNotFoundException("Zuerst tools/export_unity.py ausführen.", JsonPfad);
+            var daten = JsonUtility.FromJson<HusumDatei>(File.ReadAllText(JsonPfad));
+
+            // Alte Erzeugnisse entfernen (JSON bleibt)
+            foreach (var p in new[] { SzenenPfad, NetzPfad }) AssetDatabase.DeleteAsset(p);
+            AssetDatabase.DeleteAsset(MatOrdner);
+            AssetDatabase.CreateFolder(Ordner, "Materialien");
+
+            var szene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var mats = new Dictionary<string, Material>();
+            foreach (var kv in Farben) Mat(kv.Key, Farbe(kv.Value), mats);
+            var stufenMats = new Dictionary<string, Material>();
+            foreach (var s in daten.belegstufen) stufenMats[s.id] = Mat("stufe_" + s.id, Farbe(s.farbe), mats);
+
+            var features = daten.features.ToDictionary(f => f.id, f => f);
+            var wurzel = new GameObject("Husum");
+            var gruppen = new Dictionary<string, Transform>();
+
+            // Netze in einer Asset-Datei sammeln
+            Mesh netzAsset = null;
+            int nr = 0;
+            foreach (var t in daten.teile)
+            {
+                var netz = new Mesh { name = $"{(string.IsNullOrEmpty(t.feature_id) ? "Boden" : t.feature_id)}_{nr++}_{t.teil}" };
+                var v = new Vector3[t.vertices.Length / 3];
+                for (int i = 0; i < v.Length; i++) v[i] = new Vector3(t.vertices[3 * i], t.vertices[3 * i + 1], t.vertices[3 * i + 2]);
+                netz.indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+                netz.vertices = v;
+                netz.triangles = t.triangles;
+                netz.RecalculateNormals();
+                netz.RecalculateBounds();
+                if (netzAsset == null) { AssetDatabase.CreateAsset(netz, NetzPfad); netzAsset = netz; }
+                else AssetDatabase.AddObjectToAsset(netz, NetzPfad);
+
+                features.TryGetValue(t.feature_id ?? "", out var f);
+                string gruppenName = f != null ? $"{f.id} {f.name}" : "Boden";
+                if (!gruppen.TryGetValue(gruppenName, out var gruppe))
+                {
+                    gruppe = new GameObject(gruppenName).transform;
+                    gruppe.SetParent(wurzel.transform, false);
+                    gruppen[gruppenName] = gruppe;
+                }
+                var go = new GameObject(t.teil);
+                go.transform.SetParent(gruppe, false);
+                go.isStatic = true;
+                go.AddComponent<MeshFilter>().sharedMesh = netz;
+                var mr = go.AddComponent<MeshRenderer>();
+                mats.TryGetValue(t.material, out var mat);
+                mr.sharedMaterial = mat != null ? mat : mats["stufe_keine"];
+                // Alle Teile bekommen einen Collider, damit sie anvisierbar sind (Info-Anzeige).
+                // Bodenbeläge liegen nur wenige Zentimeter über dem Boden.
+                go.AddComponent<MeshCollider>().sharedMesh = netz;
+                var bt = go.AddComponent<BelegTeil>();
+                bt.featureId = t.feature_id;
+                bt.featureName = f != null ? f.name : "Boden (keine Daten)";
+                bt.teil = t.teil;
+                bt.attribut = t.attribut;
+                bt.belegstufe = t.belegstufe;
+                bt.normalMaterial = mr.sharedMaterial;
+                bt.stufenMaterial = stufenMats.TryGetValue(t.belegstufe, out var sm) ? sm : mats["stufe_keine"];
+                bt.info = InfoText(f);
+            }
+
+            // Licht, Himmel, Nebel
+            var licht = UnityEngine.Object.FindFirstObjectByType<Light>();
+            licht.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
+            licht.intensity = 1.1f;
+            licht.shadows = LightShadows.Soft;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.78f, 0.80f, 0.82f);
+            RenderSettings.fogStartDistance = 120f;
+            RenderSettings.fogEndDistance = 420f;
+
+            // Spielfigur
+            var kamera = Camera.main;
+            kamera.nearClipPlane = 0.1f;
+            kamera.farClipPlane = 800f;
+            var spielerGo = new GameObject("Spieler");
+            spielerGo.layer = 2; // Ignore Raycast
+            spielerGo.transform.position = new Vector3(daten.meta.start.x, 0.1f, daten.meta.start.z);
+            spielerGo.transform.rotation = Quaternion.Euler(0f, daten.meta.start.blick_grad, 0f);
+            var cc = spielerGo.AddComponent<CharacterController>();
+            cc.height = 1.8f;
+            cc.radius = 0.3f;
+            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.stepOffset = 0.35f;
+            cc.minMoveDistance = 0f;
+            Figur(spielerGo.transform, mats["figur_kleidung"], mats["figur_haut"]);
+            var spieler = spielerGo.AddComponent<Spieler>();
+            spieler.kamera = kamera.transform;
+            kamera.transform.position = spielerGo.transform.position + new Vector3(0, 2.5f, -5f);
+
+            // Anzeige und Selbsttest
+            var ui = new GameObject("Anzeige");
+            var anzeige = ui.AddComponent<Anzeige>();
+            anzeige.kamera = kamera;
+            anzeige.titel = daten.meta.titel;
+            anzeige.untertitel = $"Stichjahr {daten.meta.stichjahr} ({daten.meta.stichjahr_status}) · {daten.meta.hinweis}\n" +
+                                 $"Daten-Stand {daten.meta.commit}, erzeugt {daten.meta.erzeugt_am}";
+            anzeige.namensnennung = daten.meta.namensnennung;
+            anzeige.stufenIds = daten.belegstufen.Select(s => s.id).ToArray();
+            anzeige.stufenNamen = daten.belegstufen.Select(s => s.bezeichnung).ToArray();
+            anzeige.stufenFarben = daten.belegstufen.Select(s => Farbe(s.farbe)).ToArray();
+            var test = ui.AddComponent<SelbstTest>();
+            test.spieler = spieler;
+            test.anzeige = anzeige;
+
+            EditorSceneManager.SaveScene(szene, SzenenPfad);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SzenenPfad, true) };
+            AssetDatabase.SaveAssets();
+            Debug.Log($"HUSUM-BUILD Szene erzeugt: {daten.teile.Length} Teile, {daten.features.Length} Features");
+        }
+
+        static void Figur(Transform eltern, Material kleidung, Material haut)
+        {
+            GameObject Teil(PrimitiveType typ, string name, Vector3 pos, Vector3 skala, Material m)
+            {
+                var g = GameObject.CreatePrimitive(typ);
+                g.name = name;
+                UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>());
+                g.transform.SetParent(eltern, false);
+                g.transform.localPosition = pos;
+                g.transform.localScale = skala;
+                g.GetComponent<Renderer>().sharedMaterial = m;
+                g.layer = 2;
+                return g;
+            }
+            Teil(PrimitiveType.Capsule, "Koerper", new Vector3(0f, 0.68f, 0f), new Vector3(0.5f, 0.68f, 0.4f), kleidung);
+            Teil(PrimitiveType.Sphere, "Kopf", new Vector3(0f, 1.55f, 0f), new Vector3(0.3f, 0.32f, 0.3f), haut);
+            Teil(PrimitiveType.Cube, "Nase", new Vector3(0f, 1.55f, 0.16f), new Vector3(0.06f, 0.06f, 0.08f), haut);
+            Teil(PrimitiveType.Cube, "Hut", new Vector3(0f, 1.74f, 0f), new Vector3(0.36f, 0.08f, 0.36f), kleidung);
+        }
+
+        static bool Bauen()
+        {
+            PlayerSettings.productName = "Husum Low-Fi";
+            PlayerSettings.companyName = "Husum-Projekt";
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.runInBackground = true;
+
+            var optionen = new BuildPlayerOptions
+            {
+                scenes = new[] { SzenenPfad },
+                locationPathName = BuildPfad,
+                target = BuildTarget.StandaloneOSX,
+                options = BuildOptions.None,
+            };
+            BuildReport bericht = BuildPipeline.BuildPlayer(optionen);
+            var s = bericht.summary;
+            Debug.Log($"HUSUM-BUILD Ergebnis: {s.result}, {s.totalErrors} Fehler, {s.totalSize / (1024 * 1024)} MB, {s.outputPath}");
+            return s.result == BuildResult.Succeeded;
+        }
+    }
+}
