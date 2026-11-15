@@ -90,26 +90,30 @@ namespace Husum
             // Legende
             if (belegModus)
             {
-                float lh = 24 + 22 * stufenIds.Length;
-                GUILayout.BeginArea(new Rect(10, 160, 230, lh), box);
-                GUILayout.Label("<b>Belegstufen</b>", klein);
+                var r = new Rect(10, 160, 230, 34 + 22 * stufenIds.Length);
+                GUI.Box(r, GUIContent.none, box);
+                GUI.Label(new Rect(r.x + 8, r.y + 6, 200, 20), "<b>Belegstufen</b>", klein);
                 for (int i = 0; i < stufenIds.Length; i++)
                 {
-                    GUILayout.BeginHorizontal();
-                    GUILayout.Label(Tex(stufenFarben[i]), GUILayout.Width(16), GUILayout.Height(16));
-                    GUILayout.Label(stufenNamen[i], klein);
-                    GUILayout.EndHorizontal();
+                    float y = r.y + 30 + 22 * i;
+                    GUI.DrawTexture(new Rect(r.x + 10, y + 2, 14, 14), Tex(stufenFarben[i]));
+                    GUI.Label(new Rect(r.x + 32, y, 190, 20), stufenNamen[i], klein);
                 }
-                GUILayout.EndArea();
             }
 
             // Info zum anvisierten Teil
             if (infoAn && anvisiert != null)
             {
                 float iw = Mathf.Min(460, w * 0.45f);
-                GUILayout.BeginArea(new Rect(w - iw - 10, 10, iw, h - 60), box);
+                string kopf = $"{anvisiert.featureId} · {anvisiert.teil}\nAttribut <b>{anvisiert.attribut}</b>: <b>{anvisiert.belegstufe}</b>";
+                float innen = iw - 16;
+                float ih = 16 + fett.CalcHeight(new GUIContent(anvisiert.featureName), innen)
+                              + klein.CalcHeight(new GUIContent(kopf), innen) + 6
+                              + klein.CalcHeight(new GUIContent(anvisiert.info), innen);
+                ih = Mathf.Min(ih, h - 60);
+                GUILayout.BeginArea(new Rect(w - iw - 10, 10, iw, ih), box);
                 GUILayout.Label(anvisiert.featureName, fett);
-                GUILayout.Label($"{anvisiert.featureId} · {anvisiert.teil}\nAttribut <b>{anvisiert.attribut}</b>: <b>{anvisiert.belegstufe}</b>", klein);
+                GUILayout.Label(kopf, klein);
                 GUILayout.Space(6);
                 GUILayout.Label(anvisiert.info, klein);
                 GUILayout.EndArea();

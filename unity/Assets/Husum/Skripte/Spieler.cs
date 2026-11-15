@@ -14,15 +14,18 @@ namespace Husum
         public float schwerkraft = -15f;
         public float kameraAbstand = 5f;
         public float kameraHoehe = 1.6f;
+        public float kameraSeitlich = 0.7f;   // Blick über die Schulter: Fadenkreuz nicht auf der Figur
         public float mausEmpfindlichkeit = 3f;
 
         // Vom Selbsttest gesetzt: ersetzt die Tastatureingabe, wenn nicht null.
+        [System.NonSerialized] public bool selbsttest;
         [System.NonSerialized] public Vector2? autoEingabe;
         [System.NonSerialized] public bool autoRennen;
 
         float yaw;
         float pitch = 12f;
         float vy;
+        float mausSperreBis;
         CharacterController cc;
 
         void Start()
@@ -32,8 +35,10 @@ namespace Husum
             SetzeMaus(true);
         }
 
-        static void SetzeMaus(bool gefangen)
+        void SetzeMaus(bool gefangen)
         {
+            // Beim Fangen meldet die Maus oft einen großen Sprung: kurz ignorieren
+            if (gefangen) mausSperreBis = Time.unscaledTime + 0.3f;
             Cursor.lockState = gefangen ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !gefangen;
         }
@@ -44,7 +49,7 @@ namespace Husum
             if (Input.GetKeyDown(KeyCode.Escape)) SetzeMaus(Cursor.lockState != CursorLockMode.Locked);
             if (Input.GetMouseButtonDown(0) && Cursor.lockState != CursorLockMode.Locked) SetzeMaus(true);
 
-            if (Cursor.lockState == CursorLockMode.Locked)
+            if (Cursor.lockState == CursorLockMode.Locked && !selbsttest && Time.unscaledTime > mausSperreBis)
             {
                 yaw += Input.GetAxis("Mouse X") * mausEmpfindlichkeit;
                 pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * mausEmpfindlichkeit, -20f, 70f);
@@ -71,8 +76,8 @@ namespace Husum
         void LateUpdate()
         {
             if (kamera == null) return;
-            Vector3 drehpunkt = transform.position + Vector3.up * kameraHoehe;
             Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 drehpunkt = transform.position + Vector3.up * kameraHoehe + rot * Vector3.right * kameraSeitlich;
             Vector3 zurueck = rot * Vector3.back;
             float abstand = kameraAbstand;
             // Kamera nicht in Wände schieben

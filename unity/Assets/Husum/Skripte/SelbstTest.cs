@@ -21,6 +21,7 @@ namespace Husum
             int i = Array.IndexOf(args, "-husum-selbsttest");
             if (i < 0) return;
             Application.targetFrameRate = 60;
+            spieler.selbsttest = true;
             string ordner = i + 1 < args.Length ? args[i + 1] : Application.persistentDataPath;
             StartCoroutine(Ablauf(ordner));
         }
@@ -61,11 +62,15 @@ namespace Husum
             float strecke = Vector3.Distance(new Vector3(start.x, 0, start.z), new Vector3(ende.x, 0, ende.z));
             Debug.Log($"HUSUM-SELBSTTEST ende={ende} strecke={strecke:F2} m boden_y={ende.y:F2}");
             Foto(Path.Combine(ordner, "2_gelaufen.png"));
+            if (!Application.isBatchMode)
+                ScreenCapture.CaptureScreenshot(Path.Combine(ordner, "2b_fenster_mit_anzeige.png"));
             yield return new WaitForSeconds(0.5f);
 
             anzeige.SetzeBelegModus(true);
             yield return new WaitForSeconds(0.5f);
             Foto(Path.Combine(ordner, "3_belegstufen.png"));
+            if (!Application.isBatchMode)
+                ScreenCapture.CaptureScreenshot(Path.Combine(ordner, "3b_fenster_belegstufen.png"));
             yield return new WaitForSeconds(0.5f);
 
             // Übersicht schräg von oben auf den Nullpunkt (nahe der Kirche)
