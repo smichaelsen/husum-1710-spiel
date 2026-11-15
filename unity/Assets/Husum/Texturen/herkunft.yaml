@@ -9,7 +9,10 @@ texturen:
     kachel_m: 2.0                    # Kantenlänge einer Kachel in der Szene (geschätzt)
     quelle: https://ambientcg.com/a/PavingStones141
     datei: PavingStones141_1K-JPG.zip
-    dateien: [PavingStones141_1K-JPG_Color.jpg, PavingStones141_1K-JPG_NormalGL.jpg, PavingStones141_1K-JPG_AmbientOcclusion.jpg]
+    dateien: [PavingStones141_1K-JPG_Color.jpg, PavingStones141_1K-JPG_NormalGL.jpg, PavingStones141_1K-JPG_AmbientOcclusion.jpg,
+              PavingStones141_1K-JPG_Displacement.jpg]   # Höhenkarte für Parallaxe (E-030), nachgeladen 2026-11-15
+    weitere_verwendung:
+      rinnstein: "#8a8278"           # Rinnsteine (E-030), dunkler; Glanz in Unity
     lizenz: CC0 1.0 Universal (https://docs.ambientcg.com/license/)
     urheber: ambientCG
     abgerufen_am: 2026-11-15

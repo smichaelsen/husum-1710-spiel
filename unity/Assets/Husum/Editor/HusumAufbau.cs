@@ -48,16 +48,84 @@ namespace Husum
             { "glas", "#ffffff" },
             { "werkstein", "#9a958a" },
             { "mauer_sockel", "#7a3a2a" },
+            { "rinnstein", "#6f6a62" },
+        };
+
+        // Bodenbeläge, deren Kachelmuster ein großflächiges Rauschen aufbricht (E-030)
+        static readonly Dictionary<string, float> Bodenrauschen = new Dictionary<string, float>
+        {
+            { "boden", 53f }, { "belag_erde", 23f }, { "belag_feldstein", 29f }, { "rinnstein", 17f },
         };
 
         // Teile, die nur eine Darstellungsregel zeigen (kein Feature-Attribut): Belegstufe erfunden
         const string Darstellungsregel = "darstellungsregel";
         const string DarstellungsregelInfo = "<b>Darstellungsregel</b> (E-029): Form von Fenstern, Türen, Sockel und Gesimsen ist "
             + "erfunden, ohne Quelle (schema/haustypen.yaml, darstellung_regeln).\n\n";
+        const string BodenregelInfo = "<b>Darstellungsregel</b> (E-030): Ränder, Erdstreifen und Rinnsteine der Straßen sind "
+            + "erfunden, ohne Quelle (schema/haustypen.yaml, darstellung_boden).\n\n";
         static readonly HashSet<string> OhneKollider = new HashSet<string> { "rahmen", "glas", "tuer", "mauer_sockel" };
 
         // Bleiverglasung mit Rautenfeldern, prozedural erzeugt (keine Fremdtextur).
         // Eine Kachel = eine Raute, 0,14 × 0,20 m; Alpha = Glätte (Glas glänzt, Blei kaum).
+        // Kachelbares, weiches Helligkeitsrauschen (Wertrauschen, drei Oktaven), Mittelwert 0,5.
+        // Als Detailtextur (×2) gelegt, bricht es sichtbare Wiederholungen der Bodentexturen auf.
+        static Texture2D Rauschtextur()
+        {
+            const int n = 256;
+            var rnd = new System.Random(1710);
+            float[,] Gitter(int g)
+            {
+                var w = new float[g, g];
+                for (int y = 0; y < g; y++) for (int x = 0; x < g; x++) w[x, y] = (float)rnd.NextDouble();
+                return w;
+            }
+            float Glatt(float t) => t * t * (3f - 2f * t);
+            float Wert(float[,] w, int g, float u, float v)
+            {
+                float x = u * g, y = v * g;
+                int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+                float fx = Glatt(x - x0), fy = Glatt(y - y0);
+                int xa = ((x0 % g) + g) % g, ya = ((y0 % g) + g) % g, xb = (xa + 1) % g, yb = (ya + 1) % g;
+                return Mathf.Lerp(Mathf.Lerp(w[xa, ya], w[xb, ya], fx), Mathf.Lerp(w[xa, yb], w[xb, yb], fx), fy);
+            }
+            var oktaven = new[] { (4, 0.55f), (9, 0.3f), (23, 0.15f) };
+            var gitter = oktaven.Select(o => Gitter(o.Item1)).ToArray();
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "bodenrauschen", wrapMode = TextureWrapMode.Repeat };
+            var px = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float v = 0f;
+                    for (int o = 0; o < oktaven.Length; o++)
+                        v += oktaven[o].Item2 * Wert(gitter[o], oktaven[o].Item1, (float)x / n, (float)y / n);
+                    float h = 0.5f + (v - 0.5f) * 0.3f;           // etwa 0,43 … 0,57 → ±14 % Helligkeit
+                    px[y * n + x] = new Color(h, h * 0.995f, h * 0.985f, 1f);
+                }
+            tex.SetPixels(px);
+            tex.Apply(true);
+            AssetDatabase.CreateAsset(tex, $"{MatOrdner}/bodenrauschen.asset");
+            return tex;
+        }
+
+        static void BodenMaterialien(Dictionary<string, Material> mats)
+        {
+            var rauschen = Rauschtextur();
+            foreach (var kv in Bodenrauschen)
+            {
+                if (!mats.TryGetValue(kv.Key, out var m)) continue;
+                m.SetTexture("_DetailAlbedoMap", rauschen);
+                m.SetTextureScale("_DetailAlbedoMap", new Vector2(1f / kv.Value, 1f / kv.Value));
+                m.EnableKeyword("_DETAIL_MULX2");
+                EditorUtility.SetDirty(m);
+            }
+            // Rinnstein: dunkler und feucht glänzend
+            if (mats.TryGetValue("rinnstein", out var r))
+            {
+                r.SetFloat("_Glossiness", 0.55f);
+                EditorUtility.SetDirty(r);
+            }
+        }
+
         static void GlasMaterial(Dictionary<string, Material> mats)
         {
             const int n = 128;
@@ -162,6 +230,13 @@ namespace Husum
                 }
                 var ao = AssetDatabase.LoadAssetAtPath<Texture2D>(basis + "AmbientOcclusion.jpg");
                 if (ao != null) m.SetTexture("_OcclusionMap", ao);
+                var hoehe = AssetDatabase.LoadAssetAtPath<Texture2D>(basis + "Displacement.jpg");
+                if (hoehe != null)
+                {
+                    m.SetTexture("_ParallaxMap", hoehe);
+                    m.SetFloat("_Parallax", 0.025f);
+                    m.EnableKeyword("_PARALLAXMAP");
+                }
                 EditorUtility.SetDirty(m);
                 kacheln[t.material] = new Vector2(kx, ky);
             }
@@ -319,6 +394,7 @@ namespace Husum
             foreach (var kv in Farben) Mat(kv.Key, Farbe(kv.Value), mats);
             var kacheln = TexturenAnwenden(daten.texturen, mats);
             GlasMaterial(mats);
+            BodenMaterialien(mats);
             var stufenMats = new Dictionary<string, Material>();
             foreach (var s in daten.belegstufen) stufenMats[s.id] = Mat("stufe_" + s.id, Farbe(s.farbe), mats);
 
@@ -375,7 +451,7 @@ namespace Husum
                 bt.belegstufe = t.belegstufe;
                 bt.normalMaterial = mr.sharedMaterial;
                 bt.stufenMaterial = stufenMats.TryGetValue(t.belegstufe, out var sm) ? sm : mats["stufe_keine"];
-                bt.info = InfoText(f);
+                bt.info = (t.attribut == Darstellungsregel ? BodenregelInfo : "") + InfoText(f);
             }
 
             // Einzelmodelle aus Blender (Landmarken)
@@ -395,14 +471,22 @@ namespace Husum
             licht.shadows = LightShadows.Soft;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.78f, 0.80f, 0.82f);
-            RenderSettings.fogStartDistance = 120f;
-            RenderSettings.fogEndDistance = 420f;
+            // Dunst bis zum Horizont; Boden des Himmels in Dunstfarbe, damit keine Kante entsteht (E-030)
+            var dunst = new Color(0.76f, 0.80f, 0.84f);
+            RenderSettings.fogColor = dunst;
+            RenderSettings.fogStartDistance = 90f;
+            RenderSettings.fogEndDistance = 1400f;
+            var himmel = new Material(Shader.Find("Skybox/Procedural")) { name = "himmel" };
+            himmel.SetColor("_GroundColor", dunst);
+            himmel.SetFloat("_AtmosphereThickness", 0.85f);
+            himmel.SetFloat("_Exposure", 1.15f);
+            AssetDatabase.CreateAsset(himmel, $"{MatOrdner}/himmel.mat");
+            RenderSettings.skybox = himmel;
 
             // Spielfigur
             var kamera = Camera.main;
             kamera.nearClipPlane = 0.1f;
-            kamera.farClipPlane = 800f;
+            kamera.farClipPlane = 2600f;
             var spielerGo = new GameObject("Spieler");
             spielerGo.layer = 2; // Ignore Raycast
             spielerGo.transform.position = new Vector3(daten.meta.start.x, 0.1f, daten.meta.start.z);
