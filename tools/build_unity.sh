@@ -2,15 +2,22 @@
 # Baut den Low-Fi-Unity-Build aus einem Welt-Export.
 #   tools/build_unity.sh [--test] [EXPORT]
 # EXPORT ist ein Export-Ordner oder ein Release-Archiv (.tar.gz) der Welt. Ohne Angabe gilt
-# $HUSUM_WELT_EXPORT, sonst ../husum-1710/export (lokaler Export, siehe dort
-# tools/export_unity.py und blender/build.py).
+# $HUSUM_WELT_EXPORT, sonst das in welt.lock festgelegte Release (wird nach .cache/ geladen
+# und über die SHA-256 geprüft).
 # Ergebnis: unity/Build/HusumLowFi.app; mit --test zusätzlich Selbsttest mit Bildschirmfotos.
 set -e
 cd "$(dirname "$0")/.."
 
 TEST=""
 if [ "$1" = "--test" ]; then TEST=1; shift; fi
-QUELLE="${1:-${HUSUM_WELT_EXPORT:-../husum-1710/export}}"
+QUELLE="${1:-$HUSUM_WELT_EXPORT}"
+if [ -z "$QUELLE" ]; then
+  URL=$(sed -n 's/^archiv: //p' welt.lock); SOLL=$(sed -n 's/^sha256: //p' welt.lock)
+  mkdir -p .cache; QUELLE=".cache/$(basename "$URL")"
+  [ -f "$QUELLE" ] || curl -fsSL -o "$QUELLE" "$URL"
+  IST=$(shasum -a 256 "$QUELLE" | cut -d' ' -f1)
+  [ "$IST" = "$SOLL" ] || { echo "Prüfsumme von $QUELLE stimmt nicht ($IST)"; exit 1; }
+fi
 GEN=unity/Assets/Husum/Generiert
 
 rm -rf "$GEN"; mkdir -p "$GEN"

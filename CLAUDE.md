@@ -11,8 +11,8 @@ Antworte und dokumentiere auf Deutsch.
 2. **Belegstufen bleiben sichtbar.** Jedes erzeugte Objekt behält Feature-ID, Attribut,
    Belegstufe und Autor. Der Belegstufen-Modus und die Info-Anzeige dürfen nicht verloren
    gehen.
-3. **Bewusste Upgrades.** Das Spiel baut gegen eine bestimmte Version der Welt
-   (Release-Archiv eines Git-Tags). Ein Wechsel auf eine neue Version ist ein eigener
+3. **Bewusste Upgrades.** Das Spiel baut gegen die Version der Welt in `welt.lock`
+   (Release-Archiv eines Git-Tags, mit SHA-256). Ein Wechsel auf eine neue Version ist ein eigener
    Commit mit Changelog-Eintrag.
 4. **Darstellung ist hier, Inhalt nicht.** Texturen, Licht, Steuerung und Spielmechanik
    gehören hierher. Abweichungen von der Welt aus Spielgründen (z. B. breitere Wege)

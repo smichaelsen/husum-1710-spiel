@@ -9,8 +9,8 @@ Unreal) ist offen.
 
 | Repository | Inhalt |
 |---|---|
-| Forschung | Quellen, Auswertung, belegte Fakten (`gesichert`, `wahrscheinlich`) |
-| Welt | ein mögliches, vollständiges Husum 1710: Forschung plus gekennzeichnete Erfindungen |
+| [Forschung](https://github.com/smichaelsen/husum-1710-forschung) | Quellen, Auswertung, belegte Fakten (`gesichert`, `wahrscheinlich`) |
+| [Welt](https://github.com/smichaelsen/husum-1710-welt) | ein mögliches, vollständiges Husum 1710: Forschung plus gekennzeichnete Erfindungen |
 | **Spiel** (hier) | Engine-Projekt, Darstellung, Spielmechanik |
 
 Daten fließen nur in diese Richtung. Das Spiel liest einen versionierten Export der
@@ -24,7 +24,9 @@ was belegt und was erfunden ist.
 tools/build_unity.sh [--test] [EXPORT]   # EXPORT: Export-Ordner oder Release-Archiv der Welt
 ```
 
-Ohne Angabe wird `$HUSUM_WELT_EXPORT` oder `../husum-1710/export` verwendet.
+Ohne Angabe wird `$HUSUM_WELT_EXPORT` verwendet, sonst das in `welt.lock` festgelegte
+Release der [Welt](https://github.com/smichaelsen/husum-1710-welt) (heruntergeladen und über
+die SHA-256 geprüft).
 
 ## Herkunft
 
