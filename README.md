@@ -33,3 +33,7 @@ die SHA-256 geprüft).
 Abgespalten am 2026-12-12 aus dem gemeinsamen Projekt-Repository, mit Historie
 (Entscheidung E-040 dort). Texturen: ambientCG, CC0 1.0 (Nachweis in
 `unity/Assets/Husum/Texturen/herkunft.yaml`).
+
+## Lizenz
+
+Code MIT, Texturen CC0 (ambientCG); Einzelheiten in `LIZENZ.md`.
