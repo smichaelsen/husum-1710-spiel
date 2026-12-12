@@ -1,4 +1,4 @@
 # Eingebundene Version der Welt (E-040). Gewechselt wird nur bewusst, als eigener Commit.
-version: v0.1.0
-archiv: https://github.com/smichaelsen/husum-1710-welt/releases/download/v0.1.0/husum-1710-welt-v0.1.0.tar.gz
-sha256: 3074ff5d78de54fe95ff3658140bc2571e0315107f631f8d2e8f5e6058f00c24
+version: v0.1.1
+archiv: https://github.com/smichaelsen/husum-1710-welt/releases/download/v0.1.1/husum-1710-welt-v0.1.1.tar.gz
+sha256: 6cc918781c227846168d58a0a435d8604e7b3e2ab4dffdef59c1b274765d781f
