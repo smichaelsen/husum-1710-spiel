@@ -1,13 +1,26 @@
 #!/bin/sh
-# Baut den Low-Fi-Unity-Build reproduzierbar aus den Feature-Dateien.
-#   tools/build_unity.sh            → unity/Build/HusumLowFi.app
-#   tools/build_unity.sh --test     → zusätzlich Selbsttest mit Bildschirmfotos
+# Baut den Low-Fi-Unity-Build aus einem Welt-Export.
+#   tools/build_unity.sh [--test] [EXPORT]
+# EXPORT ist ein Export-Ordner oder ein Release-Archiv (.tar.gz) der Welt. Ohne Angabe gilt
+# $HUSUM_WELT_EXPORT, sonst ../husum-1710/export (lokaler Export, siehe dort
+# tools/export_unity.py und blender/build.py).
+# Ergebnis: unity/Build/HusumLowFi.app; mit --test zusätzlich Selbsttest mit Bildschirmfotos.
 set -e
 cd "$(dirname "$0")/.."
 
-uv run tools/validate.py
-uv run blender/build.py
-uv run tools/export_unity.py
+TEST=""
+if [ "$1" = "--test" ]; then TEST=1; shift; fi
+QUELLE="${1:-${HUSUM_WELT_EXPORT:-../husum-1710/export}}"
+GEN=unity/Assets/Husum/Generiert
+
+rm -rf "$GEN"; mkdir -p "$GEN"
+case "$QUELLE" in
+  *.tar.gz|*.tgz) tar -xzf "$QUELLE" -C "$GEN" --strip-components=1 ;;
+  *) [ -f "$QUELLE/husum_lowfi.json" ] || { echo "Kein Welt-Export unter $QUELLE"; exit 1; }
+     cp -R "$QUELLE"/. "$GEN"/ ;;
+esac
+echo "Welt-Export übernommen aus $QUELLE"
+uv run --with pyyaml tools/texturen_einbinden.py "$GEN/husum_lowfi.json"
 
 VERSION=$(sed -n 's/^m_EditorVersion: //p' unity/ProjectSettings/ProjectVersion.txt)
 UNITY="${UNITY:-/Applications/Unity/Hub/Editor/$VERSION/Unity.app/Contents/MacOS/Unity}"
@@ -21,7 +34,7 @@ if ! "$UNITY" -batchmode -quit -projectPath unity \
 fi
 grep "HUSUM-BUILD" unity/Logs/husum_build.log
 
-if [ "$1" = "--test" ]; then
+if [ -n "$TEST" ]; then
   AUS="unity/Build/selbsttest"
   rm -rf "$AUS"; mkdir -p "$AUS"
   BIN=$(ls unity/Build/HusumLowFi.app/Contents/MacOS/* | head -1)
